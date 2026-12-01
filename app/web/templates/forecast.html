@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Forecast &mdash; CashCompass{% endblock %}
+{% block page_title %}Forecast{% endblock %}
+{% block content %}
+
+{% if projection.first_shortfall_date %}
+  <div class="alert err">
+    <b>Projected shortfall on {{ projection.first_shortfall_date | short_date }}.</b>
+    Your balance is projected to fall below your safety buffer of
+    {{ projection.safety_buffer_display }} on that date. Ask the agent
+    &ldquo;what can I move?&rdquo; and it will list the deferrable items inside the window
+    with their amounts.
+  </div>
+{% elif projection.days %}
+  <div class="alert ok">
+    No shortfall projected in the next {{ projection.horizon_days }} days. Your lowest
+    projected balance is {{ projection.min_balance_display }}
+    {% if projection.min_balance_date %}on {{ projection.min_balance_date | short_date }}{% endif %}.
+  </div>
+{% else %}
+  <div class="alert warn">
+    There is not enough to project from yet. The projection needs a balance plus at
+    least one of: an income schedule, a declared recurring outflow, or spending
+    history to model discretionary spend.
+  </div>
+{% endif %}
+
+<div class="card" style="margin-bottom:16px">
+  <div class="card-h">
+    <h3>Projected daily balance</h3>
+    <div class="row" style="gap:6px">
+      {% for option in [30, 60, 90, 180] %}
+        <a class="btn sm {{ 'primary' if horizon == option }}" href="/forecast?horizon={{ option }}">{{ option }} days</a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card-b">
+    {% if projection.days %}
+      <div class="chart-box" style="height:340px"><canvas id="forecastChart"></canvas></div>
+      <div class="legend">
+        <span><i style="background:var(--primary)"></i> projected balance</span>
+        <span><i style="background:#f59e0b"></i> safety buffer ({{ projection.safety_buffer_display }})</span>
+        <span><i style="background:#047857"></i> income that day</span>
+        {% if shortfall_date %}<span><i style="background:var(--neg)"></i> first shortfall {{ shortfall_date }}</span>{% endif %}
+      </div>
+    {% else %}
+      <div class="empty"><h4>Nothing to draw</h4>
+        <p>Add an income source or a recurring obligation in Settings and the
+           projection will appear here.</p>
+        <a class="btn sm" href="/settings">Go to Settings</a></div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid g-main">
+  <div class="stack-lg">
+    <div class="card">
+      <div class="card-h"><h3>Committed and deferrable outflows in the window</h3></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Date</th><th>Item</th><th>Kind</th><th class="num-cell">Amount</th><th>Movable?</th></tr></thead>
+        <tbody>
+          {% for item in obligations %}
+          <tr>
+            <td class="t-sub">{{ item.on | short_date }}</td>
+            <td>{{ item.label }}</td>
+            <td><span class="pill">{{ item.kind }}</span></td>
+            <td class="num-cell t-amount neg">{{ item.display }}</td>
+            <td>{% if item.deferrable %}<span class="pill warn"><span class="dot"></span>deferrable</span>
+                {% else %}<span class="pill"><span class="dot"></span>committed</span>{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5"><div class="empty"><h4>No declared outflows</h4>
+            <p>Anything you expect to pay on a schedule &mdash; rent, a phone plan, a
+               goal contribution &mdash; belongs in Settings as a recurring obligation.
+               Until then the projection can only model discretionary spending.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>Headline figures</h3></div>
+      <div class="card-b">
+        <div class="kv">
+          <div>As of</div><div>{{ projection.as_of | short_date }}</div>
+          <div>Opening balance</div><div>{{ projection.opening_balance_display }}</div>
+          <div>Lowest balance</div><div>{{ projection.min_balance_display }}</div>
+          <div>Lowest on</div><div>{{ projection.min_balance_date | short_date }}</div>
+          <div>Balance at day {{ projection.horizon_days }}</div><div>{{ projection.closing_balance_display }}</div>
+          <div>First below buffer</div>
+          <div class="{{ 'neg' if projection.first_shortfall_date else 'pos' }}">
+            {{ projection.first_shortfall_date | short_date if projection.first_shortfall_date else 'not in horizon' }}</div>
+          <div>First below zero</div>
+          <div class="{{ 'neg' if projection.first_zero_date else 'pos' }}">
+            {{ projection.first_zero_date | short_date if projection.first_zero_date else 'not in horizon' }}</div>
+          <div>Modelled daily discretionary spend</div><div>{{ projection.daily_discretionary_display }}</div>
+          <div>Safe to spend today</div><div>{{ safe.display }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h3>Assumptions</h3><span class="pill">read-only</span></div>
+    <div class="card-b">
+      <div class="terms">
+        {% for item in projection.assumptions %}
+          <div class="term">
+            <span>{{ item.label }}</span><b>{{ item.value }}</b>
+            <span class="d">{{ item.basis }}</span>
+          </div>
+        {% else %}
+          <div class="empty" style="padding:14px"><p>No assumptions were needed.</p></div>
+        {% endfor %}
+      </div>
+      <div class="src">
+        Every figure on this page comes from one function,
+        <code>projection.project()</code>, which is also what the agent&rsquo;s
+        <code>forecast_cashflow</code> tool calls. There is no second calculation
+        anywhere in the product that could disagree with this chart.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.CC_FORECAST = {
+    labels: {{ chart_labels | tojson }},
+    balances: {{ chart_balances | tojson }},
+    income: {{ chart_income | tojson }},
+    buffer: {{ chart_buffer | tojson }},
+    shortfall: {{ shortfall_date | tojson }}
+  };
+</script>
+{% endblock %}

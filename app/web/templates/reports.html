@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Reports &mdash; CashCompass{% endblock %}
+{% block page_title %}Reports{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-h"><h3>Weekly and monthly reports</h3>
+    <span class="pill">in-application reading only</span></div>
+  <div class="card-b">
+    {% if reports %}
+      <div class="rlist">
+        {% for report in reports %}
+          <div class="ritem">
+            <span class="rdot"></span>
+            <span class="grow">
+              <b style="font-size:13px">{{ report.kind | enum | capitalize }} report</b>
+              <span class="faint" style="font-size:11.5px;display:block">
+                {{ report.period_start | short_date }} &ndash; {{ report.period_end | short_date }}
+                &middot; generated {{ report.generated_at | short_date }}
+              </span>
+            </span>
+          </div>
+          <div class="report" style="padding:0 16px 16px">{{ report.markdown | markdown }}</div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <h4>No reports yet</h4>
+        <p>
+          The weekly summary runs Sunday 20:00 and the monthly report on the 1st at
+          09:00; both are on by default and both write here rather than sending
+          anything anywhere. You can also generate either on demand from the chat.
+        </p>
+        <a class="btn sm" href="/dashboard">Back to the dashboard</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+<div class="src" style="margin-top:12px">
+  No PDF, no spreadsheet, no email and no push of any kind ([D12]). A report is a
+  Markdown row rendered on read.
+</div>
+{% endblock %}

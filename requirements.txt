@@ -1,0 +1,39 @@
+# CashCompass runtime dependencies. Pinned to the versions the build was verified
+# against; Python 3.12, PostgreSQL 16.
+#
+#   python -m venv .venv
+#   .venv\Scripts\pip install -r requirements.txt        (Windows)
+#   .venv/bin/pip install -r requirements.txt            (Linux / macOS)
+#   .venv/bin/pip install -r requirements-dev.txt
+
+# --- web ---
+fastapi==0.143.0
+starlette==1.7.0
+uvicorn==0.54.0
+jinja2==3.1.6
+python-multipart==0.0.32      # form bodies: login, quick capture, every POST screen
+itsdangerous==2.2.0
+
+# --- data ---
+sqlalchemy==2.1.4
+psycopg[binary,pool]==3.3.6
+alembic==1.20.0               # migrations; the first schema is created by scripts/create_schema.py
+
+# --- validation / settings ---
+pydantic==2.14.1
+pydantic-settings==2.15.0
+
+# --- model access ---
+litellm==1.105.0
+openai==2.54.0                # imported directly to bound the connect timeout (app/llm/client.py)
+httpx==0.28.1
+
+# --- auth ---
+argon2-cffi==25.1.0
+
+# --- scheduling ---
+apscheduler==3.11.3
+
+# --- optional at runtime, imported lazily ---
+redis==8.1.0                  # rate-limit counters; the limiter fails open without it
+markdown==3.11                # skill bodies and help documents are Markdown

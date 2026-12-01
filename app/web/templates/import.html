@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Import &mdash; CashCompass{% endblock %}
+{% block page_title %}Import a statement{% endblock %}
+{% block content %}
+
+{% if error %}<div class="pill neg" style="margin-bottom:12px">{{ error }}</div>{% endif %}
+
+{% if mode == "upload" %}
+  <div class="card">
+    <div class="card-h"><h3>Upload a CSV statement</h3><span class="pill info">review before anything is written</span></div>
+    <div class="card-b">
+      <p class="muted" style="margin:0 0 14px;font-size:13px">
+        Bank, card or wallet exports in CSV. Columns are matched by header name, every
+        row is de-duplicated against your ledger, and nothing is written until you
+        confirm the preview. The same file cannot be imported twice.
+      </p>
+      <form method="post" action="/import/upload" enctype="multipart/form-data" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label for="file">Statement file (.csv, up to 2 MB)</label>
+          <input class="input" id="file" name="file" type="file" accept=".csv,text/csv" required></div>
+        <button class="btn primary" type="submit">Upload and preview</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-h"><h3>Photograph a receipt</h3><span class="pill info">vision extraction</span></div>
+    <div class="card-b">
+      <p class="muted" style="margin:0 0 14px;font-size:13px">
+        Upload a receipt or screenshot. The vision model reads each line item and its
+        amount, categorises it, and shows you the drafts to confirm before anything is
+        written (US-1.2).
+      </p>
+      <form method="post" action="/import/receipt" enctype="multipart/form-data" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label for="receipt_file">Receipt image (PNG/JPEG/WEBP/GIF, up to 6 MB)</label>
+          <input class="input" id="receipt_file" name="file" type="file" accept="image/*" required></div>
+        <label class="muted" style="font-size:12.5px;display:flex;align-items:center;gap:6px;margin:6px 0 10px">
+          <input type="checkbox" name="aggregate" value="1"> Combine all lines into one transaction</label>
+        <button class="btn primary" type="submit">Read receipt</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-h"><h3>Previous imports</h3></div>
+    <div class="card-b">
+      {% if batches %}
+        <table>
+          <thead><tr><th>File</th><th>Status</th><th class="num-cell">Rows</th>
+            <th class="num-cell">Inserted</th><th class="num-cell">Duplicates</th><th>When</th></tr></thead>
+          <tbody>
+          {% for b in batches %}
+            <tr>
+              <td><a href="/import/{{ b.id }}">{{ b.file_name }}</a></td>
+              <td><span class="pill {{ 'pos' if b.status == 'imported' else 'info' }}">{{ b.status }}</span></td>
+              <td class="num-cell">{{ b.row_count }}</td>
+              <td class="num-cell pos">{{ b.inserted_count }}</td>
+              <td class="num-cell">{{ b.skipped_duplicate_count }}</td>
+              <td class="t-sub">{{ b.created_at | short_date }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="empty"><h4>No imports yet</h4><p>Upload a CSV above to get started.</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+{% elif mode == "review" %}
+  <div class="card">
+    <div class="card-h"><h3>{{ batch.file_name }}</h3><span class="pill info">step 2 of 3 &middot; review</span></div>
+    <div class="card-b">
+      <div class="grid g3" style="margin-bottom:14px">
+        <div class="stat"><div class="lbl">Rows read</div><div class="val mono">{{ preview.read }}</div></div>
+        <div class="stat"><div class="lbl">New</div><div class="val mono pos">{{ preview.new }}</div></div>
+        <div class="stat"><div class="lbl">Duplicates</div><div class="val mono">{{ preview.duplicate }}</div></div>
+      </div>
+      {% if preview.failed %}<div class="pill warn" style="margin-bottom:12px">{{ preview.failed }} row(s) could not be read and will be skipped</div>{% endif %}
+
+      <form method="post" action="/import/{{ batch.id }}/confirm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="hr"></div>
+        <h4 style="margin:0 0 8px;font-size:13px">Column mapping</h4>
+        <p class="muted" style="margin:0 0 10px;font-size:12px">Adjust any column that was matched incorrectly. Amounts may be a single signed column, or separate debit/credit columns.</p>
+        <div class="grid g3">
+          {% for field in ["date","amount","debit","credit","description","category","currency","account"] %}
+            <div class="field"><label for="map_{{ field }}">{{ field | capitalize }}</label>
+              <select class="input" id="map_{{ field }}" name="map_{{ field }}">
+                <option value="">(none)</option>
+                {% for h in preview.headers %}
+                  <option value="{{ h }}" {{ 'selected' if preview.mapping.get(field) == h }}>{{ h }}</option>
+                {% endfor %}
+              </select></div>
+          {% endfor %}
+        </div>
+
+        <div class="hr"></div>
+        <h4 style="margin:0 0 8px;font-size:13px">Preview (first 50 rows)</h4>
+        <table>
+          <thead><tr><th>#</th><th>Status</th><th>Date</th><th>Description</th>
+            <th>Category</th><th class="num-cell">Amount</th></tr></thead>
+          <tbody>
+          {% for row in preview.rows[:50] %}
+            <tr>
+              <td class="t-sub">{{ row.line_no }}</td>
+              <td>
+                {% if row.error %}<span class="pill neg">{{ row.error }}</span>
+                {% elif row.is_duplicate %}<span class="pill">duplicate</span>
+                {% else %}<span class="pill pos">new</span>{% endif %}
+              </td>
+              <td class="t-sub">{{ (row.draft.occurred_on if row.draft else None) | short_date }}</td>
+              <td>{{ row.draft.merchant if row.draft else (row.raw | tojson) }}</td>
+              <td class="t-sub">{{ (row.draft.category_name or 'Uncategorised') if row.draft else '—' }}</td>
+              <td class="num-cell t-amount {{ 'pos' if row.draft and row.draft.direction.value == 'income' else 'neg' }}">
+                {{ (row.draft.amount | num) if row.draft else '—' }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <div class="hr"></div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <button class="btn primary" type="submit" {{ 'disabled' if preview.new == 0 }}>
+            Confirm and import {{ preview.new }} new row(s)</button>
+          <a class="btn ghost" href="/import">Cancel</a>
+          <span class="muted" style="font-size:12px">{{ preview.duplicate }} duplicate(s) and {{ preview.failed }} unreadable row(s) will be skipped.</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+{% elif mode == "receipt_review" %}
+  <div class="card">
+    <div class="card-h"><h3>{{ batch.file_name }}</h3><span class="pill info">receipt &middot; review</span></div>
+    <div class="card-b">
+      <div class="grid g3" style="margin-bottom:14px">
+        <div class="stat"><div class="lbl">Merchant</div><div class="val" style="font-size:16px">{{ receipt.merchant or '—' }}</div></div>
+        <div class="stat"><div class="lbl">Date</div><div class="val mono" style="font-size:16px">{{ receipt.occurred_on }}</div></div>
+        <div class="stat"><div class="lbl">Items</div><div class="val mono">{{ receipt.item_count }}</div></div>
+      </div>
+      <table>
+        <thead><tr><th>Description</th><th>Category</th>
+          <th class="num-cell">Amount</th><th class="num-cell">Amount confidence</th></tr></thead>
+        <tbody>
+        {% for entry in receipt.drafts %}
+          {% set d = entry.draft %}
+          <tr>
+            <td>{{ d.note or d.merchant }}</td>
+            <td class="t-sub">{{ d.category_name or 'Uncategorised' }}{% if d.provisional %} <span class="pill warn">provisional</span>{% endif %}</td>
+            <td class="num-cell t-amount neg">{{ d.amount | num }} {{ d.currency }}</td>
+            <td class="num-cell t-sub">{{ entry.field_confidence.amount }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="hr"></div>
+      <form method="post" action="/import/receipt/{{ batch.id }}/confirm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="aggregate" value="{{ '1' if aggregate else '0' }}">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" type="submit">Add {{ receipt.item_count }} transaction(s)</button>
+          <a class="btn ghost" href="/import">Cancel</a>
+          <span class="muted" style="font-size:12px">Amounts are re-read from the image on confirm; duplicates are skipped.</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+{% elif mode == "result" %}
+  <div class="card">
+    <div class="card-h"><h3>{{ batch.file_name }}</h3><span class="pill pos">imported</span></div>
+    <div class="card-b">
+      <div class="grid g3" style="margin-bottom:14px">
+        <div class="stat"><div class="lbl">Rows read</div><div class="val mono">{{ batch.row_count }}</div></div>
+        <div class="stat"><div class="lbl">Inserted</div><div class="val mono pos">{{ batch.inserted_count }}</div></div>
+        <div class="stat"><div class="lbl">Skipped (duplicate)</div><div class="val mono">{{ batch.skipped_duplicate_count }}</div></div>
+      </div>
+      <p class="muted" style="font-size:13px">
+        The new rows are in your ledger and counted in every figure. Importing the same
+        file again will skip all of them as duplicates.
+      </p>
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <a class="btn primary" href="/transactions">View transactions</a>
+        <a class="btn ghost" href="/import">Import another</a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="src" style="margin-top:12px">
+  De-duplication uses a fingerprint of date, amount, currency and merchant (FR-04), so a
+  re-import or a row you already recorded by hand is skipped rather than doubled.
+</div>
+{% endblock %}

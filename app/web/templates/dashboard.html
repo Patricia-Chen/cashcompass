@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Dashboard &mdash; CashCompass{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+
+{% if not has_data %}
+  <div class="card pad">
+    <div class="empty">
+      <h4>Nothing to show yet</h4>
+      <p>
+        Your dashboard is built from an income schedule, your fixed outflows and
+        your spending history. Record a transaction with the bar below, or add an
+        income source in Settings, and every figure on this page starts computing.
+      </p>
+      <div class="row" style="justify-content:center">
+        <a class="btn" href="/settings">Add income and accounts</a>
+        <a class="btn primary" href="/transactions">Record a transaction</a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{# ── hero: safe-to-spend, expandable into its five terms (FR-19) ───────── #}
+<div class="card pad" style="margin-bottom:16px">
+  <div class="between" style="align-items:flex-start;gap:18px;flex-wrap:wrap">
+    <div>
+      <div class="lbl">Safe to spend</div>
+      <div class="hero mono">{{ safe.display }}</div>
+      <div class="muted" style="font-size:12.5px;margin-top:4px">
+        between today ({{ safe.as_of | short_date }}) and {{ safe.period_end | short_date }}
+        &middot; {{ safe.days_remaining }} day{{ '' if safe.days_remaining == 1 else 's' }} left
+        {% if safe.period_basis == 'next_payday' %}&middot; to your next payday{% endif %}
+      </div>
+      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+        <span class="pill info"><span class="dot"></span> {{ safe.daily_allowance_display }} per day</span>
+        <span class="pill"><span class="dot"></span> buffer {{ safe.safety_buffer_display }} held back</span>
+        {% if safe.is_over_committed %}
+          <span class="pill neg"><span class="dot"></span> over-committed</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <details class="grow" style="min-width:280px;max-width:430px">
+      <summary class="btn sm" style="cursor:pointer">Why this number?</summary>
+      <div class="terms">
+        {% for term in safe.breakdown %}
+          <div class="term">
+            <span>{{ term.label }}</span>
+            <b class="{{ 'pos' if term.sign > 0 else 'neg' }}">{{ term.display }}</b>
+            {% if term.detail %}<span class="d">{{ term.detail }}</span>{% endif %}
+          </div>
+        {% endfor %}
+        <div class="term">
+          <span><b>Safe to spend</b></span>
+          <b>{{ safe.display }}</b>
+        </div>
+      </div>
+      <div class="src">
+        Every term above is read from the ledger and the schedules you declared.
+        Computed by <code>safe_to_spend.compute()</code>, the same function the
+        agent&rsquo;s <code>get_budget_status</code> tool calls.
+      </div>
+    </details>
+  </div>
+
+  {% if safe.is_over_committed and safe.over_commitment_message %}
+    <div class="alert warn" style="margin:14px 0 0">{{ safe.over_commitment_message }}</div>
+  {% endif %}
+</div>
+
+<div class="grid g-main" style="margin-bottom:16px">
+  <div class="stack-lg">
+    {# ── 90-day projection with the shortfall marker ───────────────────── #}
+    <div class="card">
+      <div class="card-h">
+        <h3>{{ projection.horizon_days }}-day projection</h3>
+        <a class="btn ghost sm" href="/forecast">Open forecast</a>
+      </div>
+      <div class="card-b">
+        {% if projection.days %}
+          <div class="chart-box"><canvas id="projChart"></canvas></div>
+          <div class="legend">
+            <span><i style="background:var(--primary)"></i> projected balance</span>
+            <span><i style="background:#f59e0b"></i> safety buffer</span>
+            {% if shortfall_date %}<span><i style="background:var(--neg)"></i> first shortfall {{ shortfall_date }}</span>{% endif %}
+          </div>
+          <div class="kv" style="margin-top:14px">
+            <div>Opening balance</div><div>{{ projection.opening_balance_display }}</div>
+            <div>Lowest projected balance</div><div>{{ projection.min_balance_display }}{% if projection.min_balance_date %} on {{ projection.min_balance_date | short_date }}{% endif %}</div>
+            <div>Balance at day {{ projection.horizon_days }}</div><div>{{ projection.closing_balance_display }}</div>
+            <div>First shortfall</div>
+            <div class="{{ 'neg' if projection.first_shortfall_date else 'pos' }}">
+              {{ projection.first_shortfall_date | short_date if projection.first_shortfall_date else 'none in horizon' }}
+            </div>
+          </div>
+        {% else %}
+          <div class="empty">
+            <h4>The projection needs a starting point</h4>
+            <p>It is built from your balances, your income schedule and your declared
+               fixed outflows. Add at least one of those in Settings.</p>
+            <a class="btn" href="/settings">Go to Settings</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {# ── this month ────────────────────────────────────────────────────── #}
+    <div class="card">
+      <div class="card-h">
+        <h3>{{ month.label }}</h3>
+        <a class="btn ghost sm" href="/transactions">All transactions</a>
+      </div>
+      <div class="card-b">
+        <div class="grid g3" style="margin-bottom:16px">
+          <div class="stat"><div class="lbl">Income</div><div class="val pos mono">{{ month.income_display }}</div></div>
+          <div class="stat"><div class="lbl">Spending</div><div class="val neg mono">{{ month.expense_display }}</div></div>
+          <div class="stat"><div class="lbl">Net</div><div class="val mono {{ 'pos' if month.net >= 0 else 'neg' }}">{{ month.net_display }}</div></div>
+        </div>
+
+        {% if month.budget_amount %}
+          <div class="between" style="margin-bottom:6px">
+            <span class="lbl">Budget</span>
+            <span class="mono" style="font-size:12.5px">
+              {{ month.spent_display }} of {{ month.budget_display }}
+              <span class="pill {{ 'neg' if month.used_percent and month.used_percent >= 100 else ('warn' if month.used_percent and month.used_percent >= 80 else 'pos') }}" style="margin-left:6px">{{ month.used_percent | pct }}</span>
+            </span>
+          </div>
+          <div class="bar"><i class="{{ 'neg' if month.used_percent >= 100 else ('warn' if month.used_percent >= 80 else 'pos') }}"
+             style="width:{{ [month.used_percent | float, 100] | min }}%"></i></div>
+          <div class="muted" style="font-size:12px;margin-top:7px">{{ month.remaining_display }} left this month</div>
+        {% else %}
+          <div class="alert info" style="margin:0">
+            No budget set for {{ month.label }}.
+            <a href="/budgets">Set one</a> and this bar starts tracking it.
+          </div>
+        {% endif %}
+
+        {% if month.by_category %}
+          <div class="hr"></div>
+          <div class="section-h"><h2>Top categories</h2></div>
+          {% for row in month.by_category[:6] %}
+            <div class="between" style="padding:6px 0;font-size:13px">
+              <span>{{ row.name }} <span class="faint">&middot; {{ row.count }}</span></span>
+              <b class="mono">{{ row.display }}</b>
+            </div>
+          {% endfor %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <div class="card">
+      <div class="card-h"><h3>Balances</h3></div>
+      <div class="card-b">
+        <div class="hero mono" style="font-size:24px">{{ balances.total_display }}</div>
+        <div class="lbl" style="margin-bottom:10px">across {{ balances.accounts | length }} account{{ '' if balances.accounts | length == 1 else 's' }}</div>
+        {% for account in balances.accounts %}
+          <div class="between" style="padding:6px 0;font-size:12.5px">
+            <span>{{ account.name }} <span class="faint">{{ account.currency }}</span></span>
+            <b class="mono">{{ account.balance_display }}</b>
+          </div>
+        {% else %}
+          <div class="empty"><p>No accounts yet.</p><a class="btn sm" href="/settings">Add one</a></div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>Goals</h3><a class="btn ghost sm" href="/goals">Manage</a></div>
+      <div class="card-b">
+        {% for goal in goals[:4] %}
+          <div style="margin-bottom:14px">
+            <div class="between" style="font-size:12.5px;margin-bottom:5px">
+              <span>{{ goal.name }}</span>
+              <b class="mono">{{ goal.progress_percent | pct }}</b>
+            </div>
+            <div class="bar"><i class="{{ 'pos' if goal.progress_percent >= 100 else '' }}" style="width:{{ [goal.progress_percent | float, 100] | min }}%"></i></div>
+            <div class="faint" style="font-size:11.5px;margin-top:5px">
+              {{ goal.saved_display }} of {{ goal.target_display }} &middot;
+              {% if goal.months_left > 0 and goal.suggested_monthly_display %}
+                {{ goal.suggested_monthly_display }}/month for {{ goal.months_left }} more month{{ '' if goal.months_left == 1 else 's' }}
+              {% else %}
+                due {{ goal.deadline | short_date }}
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="empty">
+            <h4>No savings goals</h4>
+            <p>Ask the agent &ldquo;can I afford a HKD 8,000 laptop in January?&rdquo; and it
+               will offer to turn the answer into a goal with a monthly figure.</p>
+            <a class="btn sm" href="/goals">Create a goal</a>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.CC_PROJECTION = {
+    labels: {{ chart_labels | tojson }},
+    balances: {{ chart_balances | tojson }},
+    buffer: {{ chart_buffer | tojson }},
+    shortfall: {{ shortfall_date | tojson }}
+  };
+</script>
+{% endblock %}

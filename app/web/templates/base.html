@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<title>{% block title %}CashCompass{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+<script src="{{ url_for('static', path='vendor/htmx.min.js') }}" defer></script>
+{% block head %}{% endblock %}
+</head>
+<body>
+{% block body %}
+<div class="shell">
+  <nav class="side">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+      </div>
+      <div class="brand-name">CashCompass</div>
+    </div>
+
+    {% for key, label, href in NAV %}
+      {% if key == 'settings' %}<div class="nav-sep"></div>{% endif %}
+      <a class="nav-item{% if active == key %} on{% endif %}" href="{{ href }}">
+        {{ nav_icon(key) | safe }}
+        <span>{{ label }}</span>
+        {% if key == 'notifications' and unread %}<span class="nav-badge on">{{ unread }}</span>{% endif %}
+      </a>
+    {% endfor %}
+
+    <div class="nav-foot">
+      <div style="color:#94a3b8;font-weight:600;margin-bottom:3px">{{ user.display_name or user.username }}</div>
+      @{{ user.username }} &middot; base currency {{ BASE_CURRENCY }}
+      <div style="margin-top:10px">
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="nav-item" style="padding:6px 10px" type="submit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+            Sign out
+          </button>
+        </form>
+      </div>
+    </div>
+  </nav>
+
+  <div>
+    <header class="top">
+      <div class="top-title">{% block page_title %}{% endblock %}</div>
+      <div class="grow"></div>
+      {% if not model_configured %}
+        <span class="pill warn" title="The language model is not reachable, so the agent is answering from rules and precomputed figures.">
+          <span class="dot"></span> reduced mode
+        </span>
+      {% endif %}
+      <a class="icon-btn" href="/notifications" title="Notifications">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>
+        {% if unread %}<span class="bdg">{{ unread }}</span>{% endif %}
+      </a>
+      <button class="btn primary sm" type="button" onclick="cc.focusCapture()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Quick capture
+      </button>
+      <div class="avatar">{{ (user.display_name or user.username)[:2] | upper }}</div>
+    </header>
+
+    <main>
+      {% if error %}<div class="alert err">{{ error }}</div>{% endif %}
+      {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+{# [D11] the quick-capture bar is on every screen and posts to the same parse tool
+   the agent uses, so the two paths cannot disagree about a sentence. #}
+<div class="qc">
+  <div class="qc-in">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    <input id="qcInput" autocomplete="off"
+           placeholder="Record spending or ask anything &mdash; &quot;lunch 45&quot;, &quot;how much can I safely spend?&quot;, &quot;can I afford an 8,000 laptop?&quot;">
+    <span class="kbd">Enter</span>
+    <button class="btn primary sm" type="button" onclick="cc.quickCapture()">Send</button>
+  </div>
+</div>
+
+<div class="tray" id="undoTray"></div>
+<div class="toast" id="toast"><span class="dot">&bull;</span><span id="toastMsg"></span></div>
+<div id="confirmRoot"></div>
+{% endblock %}
+
+<script src="{{ url_for('static', path='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', path='app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

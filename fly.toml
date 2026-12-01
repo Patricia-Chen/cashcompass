@@ -1,0 +1,50 @@
+# Fly.io configuration — EVALUATED ALTERNATIVE, not the deployment target.
+# PRD D15 revised 2026-11-02: production is a single Alibaba Cloud SWAS host
+# running docker-compose.yml (docs/04_tech_design.md §15). Kept for the record.
+#
+#   fly launch --copy-config          # first time; creates the app from this file
+#   fly postgres create --name cashcompass-db --region hkg
+#   fly postgres attach cashcompass-db        # sets DATABASE_URL as a secret
+#   fly redis create --name cashcompass-redis --region hkg
+#   fly redis attach cashcompass-redis        # sets REDIS_URL as a secret
+#   fly volumes create cashcompass_data --region hkg --size 1
+#   fly secrets set SECRET_KEY=... LLM_API_KEY=... LLM_BASE_URL=... MODEL_MAIN=qwen3.8-max MODEL_PARSE=qwen3.8-max
+#   fly deploy
+#
+# The entrypoint seeds before binding, so the first deploy is a working product.
+app = "cashcompass"
+primary_region = "hkg"
+
+[env]
+  APP_ENV = "prod"
+  PORT = "8000"
+  DATA_DIR = "/data"
+  LLM_ENABLED = "true"
+  ENABLE_SCHEDULER = "true"
+  APP_TIMEZONE = "Asia/Hong_Kong"
+
+[[mounts]]
+  source = "cashcompass_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # The scheduler lives in-process: a stopped machine means no weekly summary.
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    [http_service.checks.healthz]
+      grace_period = "15s"
+      interval = "30s"
+      method = "get"
+      path = "/healthz"
+      protocol = "http"
+      timeout = "5s"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

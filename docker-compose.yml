@@ -1,0 +1,88 @@
+# The full stack from one command (NFR-20):
+#
+#   cp .env.example .env      # then set SECRET_KEY, LLM_API_KEY, LLM_BASE_URL
+#   docker compose up --build
+#   -> http://localhost:8000  (demo logins: persona_a / demo1234)
+#
+# Tracing UI is optional and off by default:
+#   docker compose --profile observability up
+name: cashcompass
+
+services:
+  app:
+    build:
+      context: .
+      # Mainland builds need a PyPI mirror; keeping it here means a plain
+      # `docker compose build` reuses the same cache key every time.
+      args:
+        PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      DATABASE_URL: postgresql+psycopg://cashcompass:cashcompass@db:5432/cashcompass
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /data
+    ports:
+      - "8000:8000"
+    volumes:
+      - appdata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: cashcompass
+      POSTGRES_PASSWORD: cashcompass
+      POSTGRES_DB: cashcompass
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cashcompass -d cashcompass"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  langfuse:
+    profiles: ["observability"]
+    image: langfuse/langfuse:2
+    environment:
+      DATABASE_URL: postgresql+postgres:postgres@langfuse-db:5432/langfuse
+    ports:
+      - "3000:3000"
+    depends_on:
+      langfuse-db:
+        condition: service_healthy
+
+  langfuse-db:
+    profiles: ["observability"]
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: langfuse
+    volumes:
+      - langfuse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  pgdata:
+  appdata:
+  langfuse_pgdata:

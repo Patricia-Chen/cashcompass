@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Chat &mdash; CashCompass{% endblock %}
+{% block page_title %}Chat{% endblock %}
+{% block content %}
+<div class="grid" style="grid-template-columns:1fr 268px;gap:16px;align-items:start">
+  <div>
+    <div class="chat" id="chat">
+      {% for message in messages %}
+        <div class="msg {{ 'user' if message.role == 'user' else 'bot' }}" data-message-id="{{ message.id }}">
+          <div class="av">{{ (user.display_name or user.username)[:2] | upper if message.role == 'user' else 'CC' }}</div>
+          <div class="bubble">
+            <div class="body">{{ message.content }}</div>
+            {% if message.role == 'assistant' %}
+              <div class="fb">
+                <button type="button" data-fb="1" data-id="{{ message.id }}">Helpful</button>
+                <button type="button" data-fb="-1" data-id="{{ message.id }}">Wrong</button>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      {% else %}
+        <div class="msg bot">
+          <div class="av">CC</div>
+          <div class="bubble">
+            <div class="body">
+              <p>Hi {{ user.display_name or user.username }}. I can read a spending sentence, tell you
+                 what is safe to spend, project the next 90 days and check whether a
+                 big purchase is affordable.</p>
+              <p class="muted" style="font-size:12.5px;margin:0">
+                Every figure I give you comes from a tool call against your own ledger, and
+                a verifier checks each one before you see it. I never write to your ledger
+                without showing you the change first.
+              </p>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="chips" id="quickActions" style="margin:18px 0 8px">
+      {% for label, text in quick_actions %}
+        <button class="chip" type="button" data-send="{{ text }}">{{ label }}</button>
+      {% endfor %}
+    </div>
+
+    <form id="composer" class="card" style="padding:10px;display:flex;gap:8px;align-items:center">
+      <input class="input" id="composerInput" name="text" autocomplete="off" required maxlength="4000"
+             placeholder="Ask anything about your money &mdash; e.g. &quot;spent 68 on groceries yesterday&quot;">
+      <button class="btn primary" type="submit" id="composerSend">Send</button>
+    </form>
+    <div class="hint" id="composerHint" style="text-align:left;margin-top:8px"></div>
+  </div>
+
+  <div class="stack-lg">
+    <div class="card">
+      <div class="card-h"><h3>Tool activity</h3></div>
+      <div class="card-b" style="padding:10px">
+        <div class="tools" id="toolPanel">
+          <div class="muted" style="font-size:11.5px;padding:4px">
+            Nothing running. Each step the agent takes appears here with the status
+            its tool returned.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>Turn record</h3></div>
+      <div class="card-b" style="padding:12px">
+        <div class="kv" id="turnMeta">
+          <div>Model</div><div id="metaModel">&mdash;</div>
+          <div>Prompt</div><div id="metaPrompt">&mdash;</div>
+          <div>Iterations</div><div id="metaIters">&mdash;</div>
+          <div>Tokens</div><div id="metaTokens">&mdash;</div>
+          <div>Latency</div><div id="metaLatency">&mdash;</div>
+          <div>Figure verifier</div><div id="metaVerifier">&mdash;</div>
+        </div>
+        <div class="src">
+          This panel exists so a reviewer can see the guardrails working, not just
+          the answer. Every figure in the reply was reconciled against a tool
+          result before it was shown.
+        </div>
+      </div>
+    </div>
+
+    {% if undoable %}
+      <div class="card">
+        <div class="card-h"><h3>Undo</h3></div>
+        <div class="card-b" style="padding:12px" id="undoList">
+          {% for item in undoable %}
+            <div class="between" style="padding:6px 0;font-size:12px">
+              <span>{{ item.action }} {{ item.label }}</span>
+              <button class="btn sm" type="button" data-undo="{{ item.audit_id }}">Undo</button>
+            </div>
+          {% endfor %}
+          <div class="src">Writes you made are reversible for 24 hours.</div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-h"><h3>Sessions</h3>
+        <form method="post" action="/chat/sessions" style="margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn ghost sm" type="submit">New</button>
+        </form>
+      </div>
+      <div class="card-b" style="padding:8px">
+        <div class="rlist">
+          {% for session in sessions %}
+            <a class="ritem{% if chat and session.id == chat.id %} on{% endif %}" href="/chat/{{ session.id }}">
+              <span class="rdot {{ '' if session.id == (chat.id if chat else 0) else 'read' }}"></span>
+              <span class="grow" style="min-width:0">
+                <span style="display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ session.title or 'Untitled' }}</span>
+                <span class="faint" style="font-size:11px">{{ session.started_at | short_date }}</span>
+              </span>
+            </a>
+          {% else %}
+            <div class="empty" style="padding:16px"><p>No previous sessions.</p></div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.CC_CHAT = {
+    sessionId: {{ (chat.id if chat else 0) | tojson }},
+    csrfToken: {{ csrf_token | tojson }}
+  };
+</script>
+{% endblock %}

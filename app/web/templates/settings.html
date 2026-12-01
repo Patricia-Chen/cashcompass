@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% block title %}Settings &mdash; CashCompass{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block content %}
+
+<div class="grid g2" style="margin-bottom:16px">
+  <div class="card">
+    <div class="card-h"><h3>Profile</h3></div>
+    <div class="card-b">
+      <form method="post" action="/settings/profile">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-grid">
+          <div class="field"><label for="display_name">Display name</label>
+            <input class="input" id="display_name" name="display_name" maxlength="120"
+                   value="{{ user.display_name or '' }}"></div>
+          <div class="field"><label for="safety_buffer_hkd">Safety buffer (HKD)</label>
+            <input class="input" id="safety_buffer_hkd" name="safety_buffer_hkd" inputmode="decimal"
+                   value="{{ default_buffer }}"></div>
+          <div class="field"><label for="large_purchase_threshold_hkd">Large-purchase threshold (HKD)</label>
+            <input class="input" id="large_purchase_threshold_hkd" name="large_purchase_threshold_hkd"
+                   inputmode="decimal" value="{{ default_threshold }}"></div>
+          <div class="field"><label for="daily_token_budget">Daily model token budget</label>
+            <input class="input" id="daily_token_budget" name="daily_token_budget" type="number"
+                   min="1000" max="10000000" value="{{ token_budget }}"></div>
+        </div>
+        <div class="row" style="justify-content:flex-end;margin-top:12px">
+          <button class="btn primary" type="submit">Save profile</button>
+        </div>
+      </form>
+      <div class="src">
+        The buffer is subtracted from safe-to-spend and is the line the projection
+        treats as a shortfall. The threshold decides when a recorded expense triggers
+        an affordability check in the same conversation. The token budget is a hard
+        daily stop: past it the agent says so and the screens keep working, because
+        they do not need a model.
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h3>Accounts</h3></div>
+    <div class="card-b">
+      {% for account in accounts %}
+        <div class="setrow">
+          <div class="grow">
+            <div class="t">{{ account.name }}
+              {% if account.archived_at %}<span class="pill">archived</span>{% endif %}</div>
+            <div class="d">{{ account.type | enum }} &middot; {{ account.currency }} &middot;
+              opening {{ account.opening_balance | hkd }}</div>
+          </div>
+          {% if not account.archived_at %}
+            <form method="post" action="/settings/accounts/{{ account.id }}/archive" style="margin:0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn sm" type="submit">Archive</button>
+            </form>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="empty" style="padding:18px"><p>No accounts. Balances will read as zero until you add one.</p></div>
+      {% endfor %}
+      <div class="hr"></div>
+      <form method="post" action="/settings/accounts" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label for="acc-name">Name</label>
+          <input class="input" id="acc-name" name="name" maxlength="120" required></div>
+        <div class="field"><label for="acc-type">Type</label>
+          <select class="input" id="acc-type" name="type">
+            <option value="debit">Debit / everyday</option><option value="savings">Savings</option>
+            <option value="credit">Credit card</option><option value="cash">Cash</option>
+          </select></div>
+        <div class="field"><label for="acc-cur">Currency</label>
+          <select class="input" id="acc-cur" name="currency">
+            {% for code in currencies %}<option value="{{ code }}">{{ code }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="acc-open">Opening balance</label>
+          <input class="input" id="acc-open" name="opening_balance" inputmode="decimal" value="0"></div>
+        <div class="field"><button class="btn" type="submit" style="width:100%;justify-content:center">Add account</button></div>
+      </form>
+      <div class="src">A credit card is an ordinary account here ([D4]): its balance
+        feeds the same projection as everything else. Base currency is fixed to
+        {{ base_currency }} and is not configurable.</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-bottom:16px">
+  <div class="card">
+    <div class="card-h"><h3>Income sources</h3><span class="pill">drives the projection</span></div>
+    <div class="card-b">
+      {% for source in income_sources %}
+        <div class="setrow">
+          <div class="grow">
+            <div class="t">{{ source.name }}
+              {% if not source.active %}<span class="pill">closed</span>{% endif %}</div>
+            <div class="d">{{ source.amount | hkd(symbol=false) }} {{ source.currency }} &middot;
+              {{ source.frequency | enum }}{% if source.expected_day %} &middot; day {{ source.expected_day }}{% endif %}</div>
+          </div>
+          {% if source.active %}
+            <form method="post" action="/settings/income/{{ source.id }}/close" style="margin:0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn sm" type="submit">Close</button>
+            </form>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="empty" style="padding:18px"><p>No income schedule. Safe-to-spend and the
+          projection will report insufficient data until there is one.</p></div>
+      {% endfor %}
+      <div class="hr"></div>
+      <form method="post" action="/settings/income" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label for="inc-name">Name</label>
+          <input class="input" id="inc-name" name="name" maxlength="120" placeholder="Stipend" required></div>
+        <div class="field"><label for="inc-amount">Amount</label>
+          <input class="input" id="inc-amount" name="amount" inputmode="decimal" required></div>
+        <div class="field"><label for="inc-cur">Currency</label>
+          <select class="input" id="inc-cur" name="currency">
+            {% for code in currencies %}<option value="{{ code }}">{{ code }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="inc-freq">Frequency</label>
+          <select class="input" id="inc-freq" name="frequency">
+            {% for value in frequencies %}<option value="{{ value }}" {{ 'selected' if value == 'monthly' }}>{{ value }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="inc-day">Day of month</label>
+          <input class="input" id="inc-day" name="expected_day" type="number" min="1" max="28"></div>
+        <div class="field"><button class="btn" type="submit" style="width:100%;justify-content:center">Add income</button></div>
+      </form>
+      <div class="src">An income source in CNY or USD is converted at the dated rate
+        on the day it lands, and the rate is snapshotted, so a later rate change
+        never rewrites history.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h3>Recurring outflows</h3><span class="pill">committed vs deferrable</span></div>
+    <div class="card-b">
+      {% for rule in recurring %}
+        <div class="setrow">
+          <div class="grow">
+            <div class="t">{{ rule.label }}
+              {% if not rule.active %}<span class="pill">closed</span>{% endif %}</div>
+            <div class="d">{{ rule.amount | hkd(symbol=false) }} {{ rule.currency }} &middot;
+              {{ rule.frequency | enum }}{% if rule.day_of_month %} &middot; day {{ rule.day_of_month }}{% endif %}
+              &middot; {{ 'committed' if rule.is_committed else 'deferrable' }}</div>
+          </div>
+          {% if rule.active %}
+            <form method="post" action="/settings/recurring/{{ rule.id }}/close" style="margin:0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn sm" type="submit">Close</button>
+            </form>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="empty" style="padding:18px"><p>No declared outflows. Marking something
+          deferrable is what lets a cashflow-crisis answer list things you can move.</p></div>
+      {% endfor %}
+      <div class="hr"></div>
+      <form method="post" action="/settings/recurring" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label for="rec-label">Label</label>
+          <input class="input" id="rec-label" name="label" maxlength="160" placeholder="Rent" required></div>
+        <div class="field"><label for="rec-amount">Amount</label>
+          <input class="input" id="rec-amount" name="amount" inputmode="decimal" required></div>
+        <div class="field"><label for="rec-freq">Frequency</label>
+          <select class="input" id="rec-freq" name="frequency">
+            {% for value in frequencies %}<option value="{{ value }}" {{ 'selected' if value == 'monthly' }}>{{ value }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="rec-day">Day of month</label>
+          <input class="input" id="rec-day" name="day_of_month" type="number" min="1" max="28"></div>
+        <div class="field"><label for="rec-cat">Category</label>
+          <select class="input" id="rec-cat" name="category_id">
+            <option value="">None</option>
+            {% for category in categories %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label class="check" style="margin-top:24px">
+          <input type="checkbox" name="is_committed" checked> committed (not movable)</label></div>
+        <div class="field"><button class="btn" type="submit" style="width:100%;justify-content:center">Add outflow</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-bottom:16px">
+  <div class="card">
+    <div class="card-h"><h3>Categories</h3></div>
+    <div class="card-b">
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:12px">
+        {% for category in categories %}
+          <span class="pill {{ 'info' if not category.is_system }}">{{ category.name }}{% if not category.is_system %} &middot; yours{% endif %}</span>
+        {% endfor %}
+      </div>
+      <form method="post" action="/settings/categories" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field grow"><label for="cat-name">Add your own</label>
+          <input class="input" id="cat-name" name="name" maxlength="80" required></div>
+        <div class="field"><label for="cat-kind">Kind</label>
+          <select class="input" id="cat-kind" name="kind">
+            <option value="expense">Expense</option><option value="income">Income</option>
+            <option value="transfer">Transfer</option>
+          </select></div>
+        <button class="btn" type="submit">Add</button>
+      </form>
+      <div class="src">The system taxonomy ships with the product and is editable by
+        addition, not by deletion: removing a category would orphan the transactions
+        already filed under it.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h3>Learned rules</h3><span class="pill">procedural memory</span></div>
+    <div class="card-b">
+      {% for rule in rules %}
+        <div class="setrow">
+          <div class="grow">
+            <div class="t">{{ rule.match_merchant or rule.match_keyword }}</div>
+            <div class="d">{{ rule.source | enum }} rule &middot; category {{ rule.category_id }} &middot; {{ rule.hits }} hit(s)</div>
+          </div>
+          <form method="post" action="/settings/rules/{{ rule.id }}/revoke" style="margin:0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn sm danger" type="submit">Revoke</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="empty" style="padding:18px"><p>No learned rules yet. Correct a
+          transaction&rsquo;s category with &ldquo;remember&rdquo; ticked and one appears here.</p></div>
+      {% endfor %}
+      <div class="src">A rule is only ever created after you explicitly ask for it.
+        Revoking it is timestamped rather than deleted, so the record shows consent
+        was given and later withdrawn.</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <div class="card-h"><h3>Stored facts</h3><span class="pill">versioned, never overwritten</span></div>
+    <div class="card-b">
+      {% for row in memory %}
+        <div class="setrow">
+          <div class="grow">
+            <div class="t">{{ row.key }}</div>
+            <div class="d">{{ row.value }} &middot; {{ row.source | enum }} &middot; from {{ row.valid_from | short_date }}</div>
+          </div>
+          <button class="btn sm" type="button" onclick="cc.revokeMemory('{{ row.key }}')">Forget</button>
+        </div>
+      {% else %}
+        <div class="empty" style="padding:18px"><p>No profile facts stored. When you
+          state one in chat &mdash; &ldquo;my rent is 6,500 due on the 1st&rdquo; &mdash; the agent
+          asks before writing anything that would change its future answers.</p></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h3>Your data</h3></div>
+    <div class="card-b">
+      <p class="muted" style="font-size:13px;margin:0 0 12px">
+        Export everything this account holds as JSON. Money is exported as strings,
+        so opening the file in a spreadsheet cannot silently turn an amount into a
+        floating-point number.
+      </p>
+      <a class="btn primary" href="/settings/export">Download export</a>
+      <div class="src">There is no delete-account flow in v1; the export is the
+        portable copy of the whole account.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    cc.revokeMemory = async function (key) {
+      if (!confirm("Forget the stored fact '" + key + "'?")) return;
+      const response = await fetch("/settings/memory/" + encodeURIComponent(key) + "/revoke", {
+        method: "POST", headers: { "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content }
+      });
+      const payload = await response.json();
+      cc.toast(payload.ok ? "Forgotten. The old row is closed, not deleted." : "Could not forget that fact.");
+      if (payload.ok) setTimeout(function () { window.location.reload(); }, 800);
+    };
+  });
+</script>
+{% endblock %}

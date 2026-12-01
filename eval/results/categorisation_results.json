@@ -1,0 +1,260 @@
+{
+  "mode": "rule_based (stages 1-3 + fallback; model stage disabled)",
+  "total_rows": 3078,
+  "correct": 2532,
+  "assigned": 2966,
+  "fallback": 112,
+  "accuracy": 0.8226,
+  "coverage": 0.9636,
+  "precision_among_assigned": 0.8537,
+  "provisional": 112,
+  "stage_distribution": {
+    "system_rule": 2966,
+    "fallback": 112
+  },
+  "per_persona": {
+    "persona_a_categorisation": {
+      "rows": 732,
+      "correct": 578,
+      "assigned": 697,
+      "accuracy": 0.7896,
+      "coverage": 0.9522
+    },
+    "persona_b_categorisation": {
+      "rows": 1097,
+      "correct": 927,
+      "assigned": 1058,
+      "accuracy": 0.845,
+      "coverage": 0.9644
+    },
+    "persona_c_categorisation": {
+      "rows": 1249,
+      "correct": 1027,
+      "assigned": 1211,
+      "accuracy": 0.8223,
+      "coverage": 0.9696
+    }
+  },
+  "per_category": {
+    "Allowance": {
+      "support": 12,
+      "tp": 0,
+      "fp": 0,
+      "fn": 12,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "Dining": {
+      "support": 902,
+      "tp": 644,
+      "fp": 27,
+      "fn": 258,
+      "precision": 0.9598,
+      "recall": 0.714,
+      "f1": 0.8188
+    },
+    "Education": {
+      "support": 63,
+      "tp": 27,
+      "fp": 298,
+      "fn": 36,
+      "precision": 0.0831,
+      "recall": 0.4286,
+      "f1": 0.1392
+    },
+    "Entertainment": {
+      "support": 199,
+      "tp": 199,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "Fees & Charges": {
+      "support": 68,
+      "tp": 56,
+      "fp": 0,
+      "fn": 12,
+      "precision": 1.0,
+      "recall": 0.8235,
+      "f1": 0.9032
+    },
+    "Gifts & Social": {
+      "support": 106,
+      "tp": 46,
+      "fp": 0,
+      "fn": 60,
+      "precision": 1.0,
+      "recall": 0.434,
+      "f1": 0.6053
+    },
+    "Groceries": {
+      "support": 477,
+      "tp": 477,
+      "fp": 11,
+      "fn": 0,
+      "precision": 0.9775,
+      "recall": 1.0,
+      "f1": 0.9886
+    },
+    "Health": {
+      "support": 78,
+      "tp": 18,
+      "fp": 0,
+      "fn": 60,
+      "precision": 1.0,
+      "recall": 0.2308,
+      "f1": 0.375
+    },
+    "Housing & Utilities": {
+      "support": 153,
+      "tp": 141,
+      "fp": 12,
+      "fn": 12,
+      "precision": 0.9216,
+      "recall": 0.9216,
+      "f1": 0.9216
+    },
+    "Other": {
+      "support": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 73,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "Personal Care": {
+      "support": 78,
+      "tp": 78,
+      "fp": 38,
+      "fn": 0,
+      "precision": 0.6724,
+      "recall": 1.0,
+      "f1": 0.8041
+    },
+    "Salary": {
+      "support": 29,
+      "tp": 17,
+      "fp": 0,
+      "fn": 12,
+      "precision": 1.0,
+      "recall": 0.5862,
+      "f1": 0.7391
+    },
+    "Shopping": {
+      "support": 185,
+      "tp": 174,
+      "fp": 36,
+      "fn": 11,
+      "precision": 0.8286,
+      "recall": 0.9405,
+      "f1": 0.881
+    },
+    "Stipend & Scholarship": {
+      "support": 15,
+      "tp": 15,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "Transfer Out": {
+      "support": 0,
+      "tp": 0,
+      "fp": 12,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "Transport": {
+      "support": 622,
+      "tp": 622,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "Travel": {
+      "support": 18,
+      "tp": 18,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "top_confusions": [
+    {
+      "expected": "Dining",
+      "predicted": "Education",
+      "count": 258
+    },
+    {
+      "expected": "Other",
+      "predicted": "Uncategorised",
+      "count": 67
+    },
+    {
+      "expected": "Health",
+      "predicted": "Personal Care",
+      "count": 38
+    },
+    {
+      "expected": "Education",
+      "predicted": "Shopping",
+      "count": 36
+    },
+    {
+      "expected": "Gifts & Social",
+      "predicted": "Uncategorised",
+      "count": 33
+    },
+    {
+      "expected": "Gifts & Social",
+      "predicted": "Dining",
+      "count": 27
+    },
+    {
+      "expected": "Health",
+      "predicted": "Education",
+      "count": 22
+    },
+    {
+      "expected": "Allowance",
+      "predicted": "Housing & Utilities",
+      "count": 12
+    },
+    {
+      "expected": "Salary",
+      "predicted": "Uncategorised",
+      "count": 12
+    },
+    {
+      "expected": "Housing & Utilities",
+      "predicted": "Education",
+      "count": 12
+    },
+    {
+      "expected": "Fees & Charges",
+      "predicted": "Transfer Out",
+      "count": 12
+    },
+    {
+      "expected": "Shopping",
+      "predicted": "Groceries",
+      "count": 11
+    },
+    {
+      "expected": "Other",
+      "predicted": "Education",
+      "count": 6
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Notifications &mdash; CashCompass{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+
+<div class="grid g-main">
+  <div class="card">
+    <div class="card-h">
+      <h3>Inbox</h3>
+      <div class="row" style="gap:6px">
+        <a class="btn sm {{ 'primary' if unread_only }}" href="/notifications?unread_only=true">Unread only</a>
+        <form method="post" action="/notifications/read" style="margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn sm" type="submit">Mark all read</button>
+        </form>
+      </div>
+    </div>
+    <div class="rlist">
+      {% for item in items %}
+        <div class="ritem" style="align-items:flex-start">
+          <span class="rdot {{ '' if item.read_at is none else 'read' }}" style="margin-top:6px"></span>
+          <span class="grow" style="min-width:0">
+            <b style="font-size:13px">{{ item.title }}</b>
+            <span class="faint" style="font-size:11.5px"> &middot; {{ item.created_at | short_date }}</span>
+            <div style="font-size:12.5px;color:#334155;margin-top:3px">{{ item.body }}</div>
+            {% if item.link %}<a class="linkbtn" href="{{ item.link }}" style="font-size:12px">Open &rarr;</a>{% endif %}
+          </span>
+          {% if item.read_at is none %}
+            <form method="post" action="/notifications/read" style="margin:0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="notification_id" value="{{ item.id }}">
+              <button class="btn ghost sm" type="submit">Mark read</button>
+            </form>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="empty">
+          <h4>Nothing here</h4>
+          <p>The product sends nothing outbound. Scheduled summaries and alert
+             conditions write rows into this inbox and you see them when you arrive.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <div class="card">
+      <div class="card-h"><h3>Alerts</h3><span class="pill">all off by default</span></div>
+      <div class="card-b">
+        {% for alert in alert_types %}
+          <form method="post" action="/notifications/alerts" class="setrow"
+                onchange="this.submit()">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="alert_type" value="{{ alert.type }}">
+            <div class="grow">
+              <div class="t">{{ alert.label }}</div>
+              <div class="d">{{ alert.description }}</div>
+              {% if alert.type == 'budget_threshold' %}
+                <div class="d" style="margin-top:5px">
+                  Fires at <input name="threshold_percent" type="number" min="1" max="1000"
+                          value="{{ alert.threshold_percent or 80 }}" style="width:58px" class="input"> %
+                </div>
+              {% endif %}
+              {% if alert.type == 'shortfall_7d' %}
+                <div class="d" style="margin-top:5px">
+                  Horizon <input name="horizon_days" type="number" min="1" max="90"
+                          value="{{ alert.horizon_days }}" style="width:58px" class="input"> days
+                </div>
+              {% endif %}
+            </div>
+            <label class="switch">
+              <input type="checkbox" name="enabled" {{ 'checked' if alert.enabled }}>
+              <i></i>
+            </label>
+          </form>
+        {% endfor %}
+        <div class="src">
+          A rule that is off is never evaluated. Each rule also has a cooldown, so
+          one condition cannot fill the inbox.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>Quiet hours</h3></div>
+      <div class="card-b">
+        <form method="post" action="/settings/profile" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="field"><label for="q1">From</label>
+            <input class="input" id="q1" name="quiet_hours_start" type="time" value="{{ quiet_hours_start }}"></div>
+          <div class="field"><label for="q2">To</label>
+            <input class="input" id="q2" name="quiet_hours_end" type="time" value="{{ quiet_hours_end }}"></div>
+          <button class="btn" type="submit">Save</button>
+        </form>
+        <div class="src">During quiet hours no alert is written at all; it is not
+          delayed, it is simply not raised until the next evaluation.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

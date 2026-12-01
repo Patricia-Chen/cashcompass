@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Goals &mdash; CashCompass{% endblock %}
+{% block page_title %}Goals{% endblock %}
+{% block content %}
+
+<div class="card" style="margin-bottom:16px">
+  <div class="card-h"><h3>New savings goal</h3>
+    <span class="pill">the monthly figure is computed, not guessed</span></div>
+  <div class="card-b">
+    <form method="post" action="/goals" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label for="name">What are you saving for?</label>
+        <input class="input" id="name" name="name" maxlength="160" placeholder="Japan trip" required></div>
+      <div class="field"><label for="target_amount_hkd">Target (HKD)</label>
+        <input class="input" id="target_amount_hkd" name="target_amount_hkd" inputmode="decimal" placeholder="12000" required></div>
+      <div class="field"><label for="deadline">By when?</label>
+        <input class="input" id="deadline" name="deadline" type="date" required></div>
+      <div class="field"><button class="btn primary" type="submit" style="width:100%;justify-content:center">Create goal</button></div>
+    </form>
+    <div class="src">
+      The recommended monthly contribution is remaining &divide; whole months left.
+      The affordability engine uses the same figure, so a purchase that would delay
+      a goal says so in months, not in adjectives.
+    </div>
+  </div>
+</div>
+
+{% if goals %}
+  <div class="grid g3" style="margin-bottom:16px">
+    {% for goal in goals %}
+      <div class="card pad goal-card">
+        <div class="between">
+          <h3 style="font-size:14px">{{ goal.name }}</h3>
+          <span class="pill {{ 'pos' if goal.on_track else ('warn' if goal.on_track == false else '') }}">
+            <span class="dot"></span>
+            {{ 'on track' if goal.on_track else ('behind' if goal.on_track == false else goal.status) }}
+          </span>
+        </div>
+        <div class="hero mono" style="font-size:22px">{{ goal.saved_display }}</div>
+        <div class="lbl">of {{ goal.target_display }} &middot; {{ goal.progress_percent | pct }}</div>
+        <div class="bar"><i class="{{ 'pos' if goal.progress_percent >= 100 else '' }}" style="width:{{ [goal.progress_percent | float, 100] | min }}%"></i></div>
+        <div class="kv">
+          <div>Remaining</div><div>{{ goal.remaining_display }}</div>
+          <div>Deadline</div><div>{{ goal.deadline | short_date }}</div>
+          <div>Months left</div><div>{{ goal.months_left }}</div>
+          <div>Recommended monthly</div><div>{{ goal.suggested_monthly_display or '—' }}</div>
+          {% if goal.required_monthly_display %}
+            <div>Now needs</div>
+            <div class="{{ 'neg' if goal.on_track == false else '' }}">{{ goal.required_monthly_display }}</div>
+          {% endif %}
+        </div>
+        <form method="post" action="/goals/{{ goal.id }}/contribute" class="inline" style="margin-top:4px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="field grow"><label for="amt-{{ goal.id }}">Add to this goal</label>
+            <input class="input" id="amt-{{ goal.id }}" name="amount_hkd" inputmode="decimal" placeholder="500" required></div>
+          <button class="btn" type="submit">Contribute</button>
+        </form>
+        <div class="row" style="gap:6px">
+          {% if goal.status == 'active' %}
+            <form method="post" action="/goals/{{ goal.id }}/status">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="paused">
+              <button class="btn ghost sm" type="submit">Pause</button>
+            </form>
+          {% else %}
+            <form method="post" action="/goals/{{ goal.id }}/status">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="active">
+              <button class="btn ghost sm" type="submit">Resume</button>
+            </form>
+          {% endif %}
+          <form method="post" action="/goals/{{ goal.id }}/status"
+                onsubmit="return confirm('Abandon this goal? It stays in your history.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="status" value="abandoned">
+            <button class="btn ghost sm danger" type="submit">Abandon</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card pad">
+    <div class="empty">
+      <h4>No active goals</h4>
+      <p>The usual way in is the other direction: ask the agent &ldquo;can I afford a
+         HKD 12,000 trip in August?&rdquo;. If the answer is not yet, it proposes a
+         deadline and a monthly figure, and offers to create the goal with them.</p>
+      <a class="btn primary sm" href="/chat">Ask the agent</a>
+    </div>
+  </div>
+{% endif %}
+
+{% if archived %}
+  <div class="card">
+    <div class="card-h"><h3>Finished or paused</h3></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Goal</th><th>Status</th><th class="num-cell">Saved</th>
+        <th class="num-cell">Target</th><th>Deadline</th></tr></thead>
+      <tbody>
+        {% for goal in archived %}
+        <tr><td>{{ goal.name }}</td><td><span class="pill">{{ goal.status | enum }}</span></td>
+          <td class="num-cell">{{ goal.saved_amount_hkd | hkd }}</td>
+          <td class="num-cell">{{ goal.target_amount_hkd | hkd }}</td>
+          <td class="t-sub">{{ goal.deadline | short_date }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+{% endif %}
+{% endblock %}

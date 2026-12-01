@@ -1,0 +1,44 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# runtime data (receipts, import originals) - A1 local disk volume
+/data/
+*.log
+
+# local toolchain (portable postgres used for offline dev)
+.tools/
+
+# node / editor
+node_modules/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# local coursework artefacts (kept on disk, never committed)
+docs/
+prototype/
+Meeting_Report.docx
+Meeting_Report.pdf
+report.pdf
+会议记录.docx
+~$*
+.work_meeting_report/
+.work_final_report/

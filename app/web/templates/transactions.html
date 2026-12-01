@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Transactions &mdash; CashCompass{% endblock %}
+{% block page_title %}Transactions{% endblock %}
+{% block content %}
+
+<div class="card" style="margin-bottom:16px">
+  <div class="card-h"><h3>Add a transaction</h3><span class="pill">form capture &mdash; works without a model</span></div>
+  <div class="card-b">
+    <form method="post" action="/transactions" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label for="direction">Direction</label>
+        <select class="input" id="direction" name="direction">
+          <option value="expense" selected>Expense</option>
+          <option value="income">Income</option>
+          <option value="transfer">Transfer</option>
+        </select></div>
+      <div class="field"><label for="amount">Amount</label>
+        <input class="input" id="amount" name="amount" inputmode="decimal" required></div>
+      <div class="field"><label for="currency">Currency</label>
+        <select class="input" id="currency" name="currency">
+          <option value="HKD" selected>HKD</option><option value="CNY">CNY</option><option value="USD">USD</option>
+        </select></div>
+      <div class="field"><label for="occurred_on">Date</label>
+        <input class="input" id="occurred_on" name="occurred_on" type="date"></div>
+      <div class="field"><label for="merchant">Merchant</label>
+        <input class="input" id="merchant" name="merchant" maxlength="120"></div>
+      <div class="field"><label for="category_id">Category</label>
+        <select class="input" id="category_id" name="category_id">
+          <option value="">Auto-categorise</option>
+          {% for category in categories %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="account_id">Account</label>
+        <select class="input" id="account_id" name="account_id">
+          <option value="">Default</option>
+          {% for account in accounts %}<option value="{{ account.id }}">{{ account.name }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="note">Note</label>
+        <input class="input" id="note" name="note" maxlength="500"></div>
+      <div class="field"><button class="btn primary" type="submit" style="width:100%;justify-content:center">Record</button></div>
+    </form>
+    <div class="src">
+      Leaving the category blank runs the five-stage pipeline: your rules, learned
+      rules, the shipped keyword table, then a model pass, then an honest
+      Uncategorised. A low-confidence result is flagged provisional and excluded
+      from category analytics until you confirm it.
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-h">
+    <h3>Ledger</h3>
+    <div class="row" style="gap:6px">
+      <a class="btn ghost sm{% if review == 'uncategorised' %} primary{% endif %}" href="/transactions?review=uncategorised">Needs a category</a>
+      <a class="btn ghost sm{% if review == 'provisional' %} primary{% endif %}" href="/transactions?review=provisional">Provisional</a>
+      <a class="btn ghost sm" href="/transactions">Clear</a>
+    </div>
+  </div>
+
+  <div class="card-b" style="padding:14px 18px">
+    <form method="get" action="/transactions" class="filters">
+      <div class="field"><label for="f-since">From</label>
+        <input class="input" id="f-since" name="since" type="date" value="{{ filters.since }}"></div>
+      <div class="field"><label for="f-until">To</label>
+        <input class="input" id="f-until" name="until" type="date" value="{{ filters.until }}"></div>
+      <div class="field"><label for="f-direction">Direction</label>
+        <select class="input" id="f-direction" name="direction">
+          <option value="">Any</option>
+          {% for value in ['income', 'expense', 'transfer'] %}
+            <option value="{{ value }}" {{ 'selected' if filters.direction == value }}>{{ value }}</option>
+          {% endfor %}
+        </select></div>
+      <div class="field"><label for="f-category">Category</label>
+        <select class="input" id="f-category" name="category">
+          <option value="">Any</option>
+          {% for category in categories %}
+            <option value="{{ category.id }}" {{ 'selected' if filters.category == category.id }}>{{ category.name }}</option>
+          {% endfor %}
+        </select></div>
+      <div class="field"><label for="f-merchant">Merchant</label>
+        <input class="input" id="f-merchant" name="merchant" value="{{ filters.merchant }}"></div>
+      <div class="field"><label for="f-min">Min HKD</label>
+        <input class="input" id="f-min" name="min_amount" inputmode="decimal" value="{{ filters.min_amount }}"></div>
+      <div class="field"><label for="f-max">Max HKD</label>
+        <input class="input" id="f-max" name="max_amount" inputmode="decimal" value="{{ filters.max_amount }}"></div>
+      <div class="field"><button class="btn" type="submit">Filter</button></div>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Date</th><th>Merchant</th><th>Category</th><th>Account</th>
+        <th class="num-cell">Amount</th><th class="num-cell">HKD</th><th></th>
+      </tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="t-sub">{{ row.occurred_on | short_date }}</td>
+          <td>
+            <div>{{ row.merchant or row.merchant_raw or '—' }}</div>
+            {% if row.note %}<div class="t-sub">{{ row.note }}</div>{% endif %}
+            <div class="row" style="gap:5px;margin-top:3px">
+              <span class="pill">{{ row.source | enum }}</span>
+              {% if row.provisional %}<span class="pill warn"><span class="dot"></span>provisional</span>{% endif %}
+              {% if row.category_id is none %}<span class="pill neg"><span class="dot"></span>uncategorised</span>{% endif %}
+            </div>
+          </td>
+          <td>
+            <form method="post" action="/transactions/{{ row.id }}" class="row" style="gap:6px">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <select class="input" name="category_id" style="padding:4px 8px;font-size:12px;min-width:132px">
+                <option value="">Uncategorised</option>
+                {% for category in categories %}
+                  <option value="{{ category.id }}" {{ 'selected' if category.id == row.category_id }}>{{ category.name }}</option>
+                {% endfor %}
+              </select>
+              <label class="check" title="Only with your explicit say-so does a correction become a rule for this merchant">
+                <input type="checkbox" name="learn_rule"> remember
+              </label>
+              <button class="btn sm" type="submit">Save</button>
+            </form>
+          </td>
+          <td class="t-sub">{{ row.account_id }}</td>
+          <td class="num-cell t-amount {{ 'pos' if row.direction.value == 'income' else 'neg' }}">
+            {{ '+' if row.direction.value == 'income' else '−' }}{{ row.amount | num }} {{ row.currency }}
+          </td>
+          <td class="num-cell t-amount">{{ row.amount_hkd | num }}</td>
+          <td>
+            <form method="post" action="/transactions/{{ row.id }}/delete"
+                  onsubmit="return confirm('Delete this transaction? You can undo it for 24 hours.')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn sm danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">
+          <div class="empty">
+            <h4>No transactions match</h4>
+            <p>Either nothing has been recorded in this window yet, or the filters
+               above are too narrow. Clear them, or record something with the bar
+               at the bottom of the screen.</p>
+            <a class="btn sm" href="/transactions">Clear filters</a>
+          </div>
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pager">
+    <span class="faint" style="font-size:12px">Showing {{ rows | length }} row(s), page {{ filters.page }}</span>
+    <div class="row">
+      {% if filters.page > 1 %}
+        <a class="btn sm" href="?page={{ filters.page - 1 }}">&larr; Previous</a>
+      {% endif %}
+      {% if has_more %}
+        <a class="btn sm" href="?page={{ filters.page + 1 }}">Next &rarr;</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Set up &mdash; CashCompass{% endblock %}
+{% block page_title %}Set up{% endblock %}
+{% block content %}
+<div style="max-width:720px;margin:0 auto">
+  <div class="card pad">
+    <h2 style="font-size:17px;margin-bottom:6px">Four facts, then the numbers start working</h2>
+    <p class="muted" style="margin:0 0 18px;font-size:13px;line-height:1.65">
+      Safe-to-spend and the 90-day projection are computed from your income schedule
+      and your fixed outflows. With none of those recorded the honest answer is
+      &ldquo;insufficient data&rdquo;, so let us collect them once. Everything here can be
+      changed later in Settings.
+    </p>
+
+    <form method="post" action="/onboarding">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <fieldset style="margin-bottom:16px">
+        <legend>Money coming in</legend>
+        <div class="form-grid">
+          <div class="field">
+            <label for="income_name">What is it called?</label>
+            <input class="input" id="income_name" name="income_name" value="Monthly stipend" maxlength="120">
+          </div>
+          <div class="field">
+            <label for="income_amount">Amount</label>
+            <input class="input" id="income_amount" name="income_amount" inputmode="decimal" placeholder="12000" required>
+          </div>
+          <div class="field">
+            <label for="income_currency">Currency</label>
+            <select class="input" id="income_currency" name="income_currency">
+              <option value="HKD" selected>HKD</option>
+              <option value="CNY">CNY</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="payday">Day of month it arrives</label>
+            <input class="input" id="payday" name="payday" type="number" min="1" max="28" value="1">
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset style="margin-bottom:16px">
+        <legend>Money that must go out</legend>
+        <div class="form-grid">
+          <div class="field">
+            <label for="rent_amount">Rent each month <span class="faint">(leave blank if none)</span></label>
+            <input class="input" id="rent_amount" name="rent_amount" inputmode="decimal" placeholder="6500">
+          </div>
+          <div class="field">
+            <label for="rent_day">Day of month it is due</label>
+            <input class="input" id="rent_day" name="rent_day" type="number" min="1" max="28" value="1">
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>How you want to be guided</legend>
+        <div class="form-grid">
+          <div class="field">
+            <label for="monthly_budget">Monthly spending budget</label>
+            <input class="input" id="monthly_budget" name="monthly_budget" inputmode="decimal" placeholder="8000">
+          </div>
+          <div class="field">
+            <label for="safety_buffer">Safety buffer</label>
+            <input class="input" id="safety_buffer" name="safety_buffer" inputmode="decimal" value="500">
+            <div class="hint" style="text-align:left;margin-top:6px">
+              Held back from safe-to-spend. The projection warns you before your
+              balance falls below this, not before it hits zero.
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="row" style="margin-top:18px;justify-content:flex-end">
+        <a class="btn ghost" href="/dashboard">Skip for now</a>
+        <button class="btn primary" type="submit">Save and go to my dashboard</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

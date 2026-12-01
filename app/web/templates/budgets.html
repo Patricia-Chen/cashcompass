@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Budgets &mdash; CashCompass{% endblock %}
+{% block page_title %}Budgets{% endblock %}
+{% block content %}
+
+<div class="grid g-main" style="margin-bottom:16px">
+  <div class="card">
+    <div class="card-h">
+      <h3>{{ month.label }}</h3>
+      <span class="pill {{ 'neg' if month.used_percent and month.used_percent >= 100 else ('warn' if month.used_percent and month.used_percent >= 80 else 'pos') }}">
+        {{ month.used_percent | pct if month.used_percent is not none else 'no budget' }}
+      </span>
+    </div>
+    <div class="card-b">
+      {% if month.budget_amount %}
+        <div class="grid g3" style="margin-bottom:14px">
+          <div class="stat"><div class="lbl">Budget</div><div class="val mono">{{ month.budget_display }}</div></div>
+          <div class="stat"><div class="lbl">Spent</div><div class="val mono neg">{{ month.spent_display }}</div></div>
+          <div class="stat"><div class="lbl">Remaining</div>
+            <div class="val mono {{ 'pos' if month.remaining >= 0 else 'neg' }}">{{ month.remaining_display }}</div></div>
+        </div>
+        <div class="bar" style="height:10px"><i class="{{ 'neg' if month.used_percent >= 100 else ('warn' if month.used_percent >= 80 else 'pos') }}"
+           style="width:{{ [month.used_percent | float, 100] | min }}%"></i></div>
+      {% else %}
+        <div class="empty">
+          <h4>No budget for {{ month.label }}</h4>
+          <p>A budget here is one monthly total in HKD. There is no rollover and no
+             per-category envelope: the figure exists to make safe-to-spend
+             meaningful, not to become a second thing to maintain.</p>
+        </div>
+      {% endif %}
+
+      <div class="hr"></div>
+      <form method="post" action="/budgets" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label for="period_month">Month</label>
+          <input class="input" id="period_month" name="period_month" type="month" value="{{ month_param }}"></div>
+        <div class="field"><label for="amount_hkd">Total for the month (HKD)</label>
+          <input class="input" id="amount_hkd" name="amount_hkd" inputmode="decimal"
+                 value="{{ month.budget_amount | num(2) if month.budget_amount else '' }}" required></div>
+        <button class="btn primary" type="submit">{{ 'Update' if month.budget_amount else 'Set budget' }}</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h3>Safe to spend</h3></div>
+    <div class="card-b">
+      <div class="hero mono" style="font-size:26px">{{ safe.display }}</div>
+      <div class="muted" style="font-size:12px;margin:4px 0 12px">
+        to {{ safe.period_end | short_date }} &middot; {{ safe.daily_allowance_display }} per day
+      </div>
+      <div class="terms">
+        {% for term in safe.breakdown %}
+          <div class="term"><span>{{ term.label }}</span>
+            <b class="{{ 'pos' if term.sign > 0 else 'neg' }}">{{ term.display }}</b></div>
+        {% endfor %}
+      </div>
+      <div class="src">
+        The budget is an input to this figure, not a substitute for it. Safe-to-spend
+        also holds back your buffer and your committed outflows.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-h"><h3>Last 12 months</h3></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Month</th><th class="num-cell">Budget</th><th class="num-cell">Spent</th>
+        <th class="num-cell">Used</th><th style="width:34%">Progress</th></tr></thead>
+      <tbody>
+        {% for row in history %}
+        <tr>
+          <td>{{ row.label }}{% if row.is_current %} <span class="pill info">current</span>{% endif %}</td>
+          <td class="num-cell t-amount">{{ row.amount | hkd if row.amount else '—' }}</td>
+          <td class="num-cell t-amount">{{ row.spent_display or '—' }}</td>
+          <td class="num-cell">{{ row.used_percent | pct }}</td>
+          <td>
+            {% if row.used_percent is not none %}
+              <div class="bar"><i class="{{ 'neg' if row.used_percent >= 100 else ('warn' if row.used_percent >= 80 else 'pos') }}"
+                 style="width:{{ [row.used_percent | float, 100] | min }}%"></i></div>
+            {% else %}<span class="faint" style="font-size:11.5px">no budget set</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
